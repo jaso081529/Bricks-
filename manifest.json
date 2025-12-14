@@ -1,0 +1,80 @@
+{
+  "name": "BrickBuilder - LEGO Modell Generator",
+  "short_name": "BrickBuilder",
+  "description": "Erstelle LEGO-Modelle aus Textbeschreibungen mit 3D-Vorschau und Bauanleitungen",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFF8E7",
+  "theme_color": "#E3000B",
+  "orientation": "any",
+  "scope": "/",
+  "lang": "de",
+  "categories": ["creativity", "education", "games"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect fill='%23E3000B' width='512' height='512' rx='50'/><circle cx='150' cy='150' r='60' fill='%23B30009'/><circle cx='362' cy='150' r='60' fill='%23B30009'/><circle cx='150' cy='362' r='60' fill='%23B30009'/><circle cx='362' cy='362' r='60' fill='%23B30009'/></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%23E3000B' width='192' height='192' rx='20'/><circle cx='58' cy='58' r='24' fill='%23B30009'/><circle cx='134' cy='58' r='24' fill='%23B30009'/><circle cx='58' cy='134' r='24' fill='%23B30009'/><circle cx='134' cy='134' r='24' fill='%23B30009'/></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 720'><rect fill='%23FFF8E7' width='1280' height='720'/><rect fill='%23E3000B' width='1280' height='80'/><text x='100' y='55' fill='white' font-size='40' font-family='sans-serif' font-weight='bold'>BrickBuilder</text></svg>",
+      "sizes": "1280x720",
+      "type": "image/svg+xml",
+      "form_factor": "wide",
+      "label": "BrickBuilder Hauptansicht"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Neues Modell",
+      "short_name": "Neu",
+      "description": "Erstelle ein neues LEGO-Modell",
+      "url": "/?action=new",
+      "icons": [
+        {
+          "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'><rect fill='%2300852B' width='96' height='96' rx='10'/><text x='48' y='68' fill='white' font-size='50' text-anchor='middle'>+</text></svg>",
+          "sizes": "96x96"
+        }
+      ]
+    },
+    {
+      "name": "Gespeicherte Modelle",
+      "short_name": "Modelle",
+      "description": "Zeige gespeicherte Modelle",
+      "url": "/?action=saved",
+      "icons": [
+        {
+          "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'><rect fill='%23006CB7' width='96' height='96' rx='10'/><text x='48' y='68' fill='white' font-size='40' text-anchor='middle'>📁</text></svg>",
+          "sizes": "96x96"
+        }
+      ]
+    }
+  ],
+  "related_applications": [],
+  "prefer_related_applications": false,
+  "protocol_handlers": [
+    {
+      "protocol": "web+brickbuilder",
+      "url": "/?model=%s"
+    }
+  ],
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
+}

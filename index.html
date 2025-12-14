@@ -1,0 +1,3210 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="BrickBuilder - Erstelle LEGO-Modelle aus Textbeschreibungen mit 3D-Vorschau und Bauanleitungen">
+  <meta name="theme-color" content="#E3000B">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23E3000B' width='100' height='100' rx='10'/><circle cx='30' cy='30' r='12' fill='%23B30009'/><circle cx='70' cy='30' r='12' fill='%23B30009'/><circle cx='30' cy='70' r='12' fill='%23B30009'/><circle cx='70' cy='70' r='12' fill='%23B30009'/></svg>">
+  <title>BrickBuilder - LEGO Modell Generator</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Three.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  
+  <style>
+    :root {
+      --lego-red: #E3000B;
+      --lego-red-dark: #B30009;
+      --lego-yellow: #FFD500;
+      --lego-yellow-dark: #D4B000;
+      --lego-blue: #006CB7;
+      --lego-blue-dark: #005694;
+      --lego-green: #00852B;
+      --lego-green-dark: #006B22;
+      --lego-orange: #FF6D00;
+      --lego-white: #FFFFFF;
+      --lego-black: #1B1B1B;
+      --lego-gray: #9C9C9C;
+      --lego-light-gray: #E8E8E8;
+      
+      --bg-primary: #FFF8E7;
+      --bg-secondary: #FFFDF5;
+      --shadow-soft: 0 4px 20px rgba(0,0,0,0.08);
+      --shadow-medium: 0 8px 30px rgba(0,0,0,0.12);
+      --shadow-brick: 4px 4px 0 rgba(0,0,0,0.15);
+      
+      --radius-small: 8px;
+      --radius-medium: 16px;
+      --radius-large: 24px;
+      
+      --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: var(--bg-primary);
+      color: var(--lego-black);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Background Pattern */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-image: 
+        radial-gradient(circle at 20% 80%, rgba(227, 0, 11, 0.05) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, rgba(0, 108, 183, 0.05) 0%, transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(255, 213, 0, 0.03) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    /* Brick Pattern Overlay */
+    .brick-pattern {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-image: url("data:image/svg+xml,%3Csvg width='60' height='30' viewBox='0 0 60 30' xmlns='http://www.w3.org/2000/svg'%3E%3Crect fill='%23000' fill-opacity='0.02' width='28' height='13' x='1' y='1' rx='2'/%3E%3Crect fill='%23000' fill-opacity='0.02' width='28' height='13' x='31' y='1' rx='2'/%3E%3Crect fill='%23000' fill-opacity='0.02' width='28' height='13' x='16' y='16' rx='2'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: -1;
+      opacity: 0.5;
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, var(--lego-red) 0%, var(--lego-red-dark) 100%);
+      padding: 1.5rem 2rem;
+      box-shadow: var(--shadow-medium);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header-content {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .logo-icon {
+      width: 50px;
+      height: 50px;
+      background: var(--lego-yellow);
+      border-radius: var(--radius-small);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 8px;
+      box-shadow: var(--shadow-brick);
+    }
+
+    .logo-stud {
+      background: var(--lego-yellow-dark);
+      border-radius: 50%;
+    }
+
+    .logo h1 {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--lego-white);
+      text-shadow: 2px 2px 0 rgba(0,0,0,0.2);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .btn {
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding: 0.75rem 1.5rem;
+      border: none;
+      border-radius: var(--radius-small);
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      box-shadow: var(--shadow-brick);
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+      box-shadow: 2px 2px 0 rgba(0,0,0,0.15);
+    }
+
+    .btn-primary {
+      background: var(--lego-yellow);
+      color: var(--lego-black);
+    }
+
+    .btn-primary:hover {
+      background: var(--lego-yellow-dark);
+    }
+
+    .btn-secondary {
+      background: var(--lego-white);
+      color: var(--lego-red);
+    }
+
+    .btn-secondary:hover {
+      background: var(--lego-light-gray);
+    }
+
+    .btn-blue {
+      background: var(--lego-blue);
+      color: var(--lego-white);
+    }
+
+    .btn-blue:hover {
+      background: var(--lego-blue-dark);
+    }
+
+    .btn-green {
+      background: var(--lego-green);
+      color: var(--lego-white);
+    }
+
+    .btn-green:hover {
+      background: var(--lego-green-dark);
+    }
+
+    /* Offline Indicator */
+    .offline-badge {
+      background: var(--lego-orange);
+      color: var(--lego-white);
+      padding: 0.5rem 1rem;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: none;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .offline-badge.visible {
+      display: flex;
+    }
+
+    /* Main Layout */
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 2rem;
+      display: grid;
+      grid-template-columns: 1fr 1.5fr;
+      gap: 2rem;
+    }
+
+    @media (max-width: 1024px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Panels */
+    .panel {
+      background: var(--lego-white);
+      border-radius: var(--radius-large);
+      box-shadow: var(--shadow-soft);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      background: linear-gradient(135deg, var(--lego-blue) 0%, var(--lego-blue-dark) 100%);
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .panel-header.yellow {
+      background: linear-gradient(135deg, var(--lego-yellow) 0%, var(--lego-yellow-dark) 100%);
+    }
+
+    .panel-header.yellow h2 {
+      color: var(--lego-black);
+    }
+
+    .panel-header.green {
+      background: linear-gradient(135deg, var(--lego-green) 0%, var(--lego-green-dark) 100%);
+    }
+
+    .panel-header.red {
+      background: linear-gradient(135deg, var(--lego-red) 0%, var(--lego-red-dark) 100%);
+    }
+
+    .panel-header h2 {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--lego-white);
+    }
+
+    .panel-header-icon {
+      font-size: 1.5rem;
+    }
+
+    .panel-content {
+      padding: 1.5rem;
+    }
+
+    /* Input Section */
+    .input-section {
+      margin-bottom: 1.5rem;
+    }
+
+    .input-section label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+      color: var(--lego-black);
+      font-size: 1rem;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 150px;
+      padding: 1rem;
+      border: 3px solid var(--lego-light-gray);
+      border-radius: var(--radius-medium);
+      font-family: 'Nunito', sans-serif;
+      font-size: 1rem;
+      resize: vertical;
+      transition: var(--transition-smooth);
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: var(--lego-blue);
+      box-shadow: 0 0 0 4px rgba(0, 108, 183, 0.15);
+    }
+
+    textarea::placeholder {
+      color: var(--lego-gray);
+    }
+
+    .char-counter {
+      text-align: right;
+      font-size: 0.85rem;
+      color: var(--lego-gray);
+      margin-top: 0.5rem;
+    }
+
+    /* Quick Templates */
+    .quick-templates {
+      margin-top: 1rem;
+    }
+
+    .quick-templates-title {
+      font-size: 0.9rem;
+      color: var(--lego-gray);
+      margin-bottom: 0.75rem;
+    }
+
+    .template-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .template-chip {
+      background: var(--bg-primary);
+      border: 2px solid var(--lego-light-gray);
+      padding: 0.5rem 1rem;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+    }
+
+    .template-chip:hover {
+      border-color: var(--lego-blue);
+      background: rgba(0, 108, 183, 0.1);
+    }
+
+    /* Generate Button */
+    .generate-section {
+      margin-top: 1.5rem;
+    }
+
+    .btn-generate {
+      width: 100%;
+      padding: 1.25rem 2rem;
+      font-size: 1.1rem;
+      background: linear-gradient(135deg, var(--lego-green) 0%, var(--lego-green-dark) 100%);
+      color: var(--lego-white);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-generate::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      transition: 0.5s;
+    }
+
+    .btn-generate:hover::before {
+      left: 100%;
+    }
+
+    .btn-generate:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* 3D Viewer */
+    .viewer-container {
+      position: relative;
+      height: 400px;
+      background: linear-gradient(180deg, #E8F4FC 0%, #F5F9FC 100%);
+      border-radius: var(--radius-medium);
+      overflow: hidden;
+    }
+
+    #three-canvas {
+      width: 100%;
+      height: 100%;
+    }
+
+    .viewer-controls {
+      position: absolute;
+      bottom: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 0.5rem;
+      background: rgba(255,255,255,0.95);
+      padding: 0.5rem;
+      border-radius: var(--radius-small);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .viewer-btn {
+      width: 40px;
+      height: 40px;
+      border: none;
+      background: var(--lego-light-gray);
+      border-radius: var(--radius-small);
+      cursor: pointer;
+      font-size: 1.2rem;
+      transition: var(--transition-smooth);
+    }
+
+    .viewer-btn:hover {
+      background: var(--lego-blue);
+      color: var(--lego-white);
+    }
+
+    .viewer-info {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      background: rgba(255,255,255,0.95);
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-small);
+      font-size: 0.85rem;
+      box-shadow: var(--shadow-soft);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      border-bottom: 3px solid var(--lego-light-gray);
+      margin-bottom: 1.5rem;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 1rem;
+      background: none;
+      border: none;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--lego-gray);
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      position: relative;
+    }
+
+    .tab:hover {
+      color: var(--lego-blue);
+    }
+
+    .tab.active {
+      color: var(--lego-blue);
+    }
+
+    .tab.active::after {
+      content: '';
+      position: absolute;
+      bottom: -3px;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--lego-blue);
+      border-radius: 3px 3px 0 0;
+    }
+
+    /* Instructions */
+    .instructions-list {
+      list-style: none;
+    }
+
+    .instruction-step {
+      display: flex;
+      gap: 1rem;
+      padding: 1.25rem;
+      background: var(--bg-primary);
+      border-radius: var(--radius-medium);
+      margin-bottom: 1rem;
+      transition: var(--transition-smooth);
+      cursor: pointer;
+    }
+
+    .instruction-step:hover {
+      transform: translateX(4px);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .instruction-step.completed {
+      opacity: 0.6;
+    }
+
+    .instruction-step.completed .step-number {
+      background: var(--lego-green);
+    }
+
+    .step-number {
+      width: 40px;
+      height: 40px;
+      background: var(--lego-blue);
+      color: var(--lego-white);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+
+    .step-content {
+      flex: 1;
+    }
+
+    .step-title {
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+    }
+
+    .step-description {
+      font-size: 0.9rem;
+      color: var(--lego-gray);
+    }
+
+    .step-parts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+
+    .step-part {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      background: var(--lego-white);
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      box-shadow: var(--shadow-brick);
+    }
+
+    .part-color {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    /* Parts List */
+    .parts-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .parts-table th,
+    .parts-table td {
+      padding: 1rem;
+      text-align: left;
+      border-bottom: 2px solid var(--lego-light-gray);
+    }
+
+    .parts-table th {
+      background: var(--bg-primary);
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 600;
+      color: var(--lego-black);
+    }
+
+    .parts-table tr:hover td {
+      background: var(--bg-primary);
+    }
+
+    .part-preview {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-small);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-brick);
+    }
+
+    .part-name {
+      font-weight: 600;
+    }
+
+    .part-id {
+      font-size: 0.8rem;
+      color: var(--lego-gray);
+    }
+
+    .quantity-badge {
+      background: var(--lego-blue);
+      color: var(--lego-white);
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+      font-weight: 700;
+    }
+
+    .source-link {
+      color: var(--lego-blue);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .source-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Saved Models */
+    .saved-models-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    .saved-model-card {
+      background: var(--bg-primary);
+      border-radius: var(--radius-medium);
+      overflow: hidden;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+    }
+
+    .saved-model-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-medium);
+    }
+
+    .saved-model-preview {
+      height: 120px;
+      background: linear-gradient(135deg, var(--lego-blue) 0%, var(--lego-green) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem;
+    }
+
+    .saved-model-info {
+      padding: 1rem;
+    }
+
+    .saved-model-name {
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+    }
+
+    .saved-model-date {
+      font-size: 0.8rem;
+      color: var(--lego-gray);
+    }
+
+    /* Progress Bar */
+    .progress-container {
+      margin: 1.5rem 0;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.5rem;
+      font-size: 0.9rem;
+    }
+
+    .progress-bar {
+      height: 12px;
+      background: var(--lego-light-gray);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--lego-green) 0%, var(--lego-blue) 100%);
+      border-radius: 6px;
+      transition: width 0.5s ease;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: var(--transition-smooth);
+    }
+
+    .modal-overlay.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal {
+      background: var(--lego-white);
+      border-radius: var(--radius-large);
+      max-width: 500px;
+      width: 90%;
+      max-height: 90vh;
+      overflow-y: auto;
+      transform: scale(0.9);
+      transition: var(--transition-smooth);
+    }
+
+    .modal-overlay.visible .modal {
+      transform: scale(1);
+    }
+
+    .modal-header {
+      padding: 1.5rem;
+      border-bottom: 2px solid var(--lego-light-gray);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-header h3 {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.5rem;
+    }
+
+    .modal-close {
+      width: 40px;
+      height: 40px;
+      border: none;
+      background: var(--lego-light-gray);
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1.25rem;
+      transition: var(--transition-smooth);
+    }
+
+    .modal-close:hover {
+      background: var(--lego-red);
+      color: var(--lego-white);
+    }
+
+    .modal-content {
+      padding: 1.5rem;
+    }
+
+    .modal-actions {
+      padding: 1.5rem;
+      border-top: 2px solid var(--lego-light-gray);
+      display: flex;
+      gap: 1rem;
+      justify-content: flex-end;
+    }
+
+    /* Export Options */
+    .export-options {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1rem;
+    }
+
+    .export-option {
+      padding: 1.5rem;
+      background: var(--bg-primary);
+      border: 3px solid var(--lego-light-gray);
+      border-radius: var(--radius-medium);
+      cursor: pointer;
+      text-align: center;
+      transition: var(--transition-smooth);
+    }
+
+    .export-option:hover {
+      border-color: var(--lego-blue);
+      background: rgba(0, 108, 183, 0.1);
+    }
+
+    .export-option-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .export-option-name {
+      font-weight: 700;
+    }
+
+    .export-option-desc {
+      font-size: 0.8rem;
+      color: var(--lego-gray);
+      margin-top: 0.25rem;
+    }
+
+    /* Toast Notifications */
+    .toast-container {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      z-index: 1100;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .toast {
+      background: var(--lego-black);
+      color: var(--lego-white);
+      padding: 1rem 1.5rem;
+      border-radius: var(--radius-medium);
+      box-shadow: var(--shadow-medium);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      animation: slideIn 0.3s ease;
+    }
+
+    .toast.success {
+      background: var(--lego-green);
+    }
+
+    .toast.error {
+      background: var(--lego-red);
+    }
+
+    .toast.info {
+      background: var(--lego-blue);
+    }
+
+    @keyframes slideIn {
+      from {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    /* Loading Animation */
+    .loading-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255,255,255,0.95);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      opacity: 0;
+      visibility: hidden;
+      transition: var(--transition-smooth);
+    }
+
+    .loading-overlay.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .loading-bricks {
+      display: flex;
+      gap: 8px;
+    }
+
+    .loading-brick {
+      width: 24px;
+      height: 30px;
+      border-radius: 4px;
+      animation: bounce 0.6s ease infinite;
+    }
+
+    .loading-brick:nth-child(1) {
+      background: var(--lego-red);
+      animation-delay: 0s;
+    }
+
+    .loading-brick:nth-child(2) {
+      background: var(--lego-yellow);
+      animation-delay: 0.1s;
+    }
+
+    .loading-brick:nth-child(3) {
+      background: var(--lego-blue);
+      animation-delay: 0.2s;
+    }
+
+    .loading-brick:nth-child(4) {
+      background: var(--lego-green);
+      animation-delay: 0.3s;
+    }
+
+    @keyframes bounce {
+      0%, 100% {
+        transform: translateY(0);
+      }
+      50% {
+        transform: translateY(-20px);
+      }
+    }
+
+    .loading-text {
+      margin-top: 1.5rem;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.1rem;
+      color: var(--lego-gray);
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 3rem;
+    }
+
+    .empty-state-icon {
+      font-size: 4rem;
+      margin-bottom: 1rem;
+    }
+
+    .empty-state h3 {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .empty-state p {
+      color: var(--lego-gray);
+    }
+
+    /* Install PWA Banner */
+    .install-banner {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--lego-black);
+      color: var(--lego-white);
+      padding: 1rem 2rem;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 1000;
+    }
+
+    .install-banner.visible {
+      display: flex;
+    }
+
+    .install-banner-text {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .install-banner-actions {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      header {
+        padding: 1rem;
+      }
+
+      .logo h1 {
+        font-size: 1.5rem;
+      }
+
+      main {
+        padding: 1rem;
+        gap: 1rem;
+      }
+
+      .viewer-container {
+        height: 300px;
+      }
+
+      .export-options {
+        grid-template-columns: 1fr;
+      }
+
+      .saved-models-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .header-actions {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .saved-models-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .tabs {
+        flex-direction: column;
+      }
+
+      .tab::after {
+        display: none;
+      }
+
+      .tab.active {
+        background: var(--lego-blue);
+        color: var(--lego-white);
+        border-radius: var(--radius-small);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="brick-pattern"></div>
+  
+  <header>
+    <div class="header-content">
+      <div class="logo">
+        <div class="logo-icon">
+          <div class="logo-stud"></div>
+          <div class="logo-stud"></div>
+          <div class="logo-stud"></div>
+          <div class="logo-stud"></div>
+        </div>
+        <h1>BrickBuilder</h1>
+      </div>
+      
+      <div class="offline-badge" id="offlineBadge">
+        <span>📴</span>
+        <span>Offline-Modus</span>
+      </div>
+      
+      <div class="header-actions">
+        <button class="btn btn-secondary" id="savedModelsBtn">
+          <span>📁</span>
+          Gespeicherte
+        </button>
+        <button class="btn btn-primary" id="exportBtn">
+          <span>📤</span>
+          Exportieren
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left Panel - Input -->
+    <div class="left-column">
+      <div class="panel">
+        <div class="panel-header yellow">
+          <span class="panel-header-icon">✏️</span>
+          <h2>Modell beschreiben</h2>
+        </div>
+        <div class="panel-content">
+          <div class="input-section">
+            <label for="promptInput">Beschreibe dein LEGO-Modell:</label>
+            <textarea 
+              id="promptInput" 
+              placeholder="Zum Beispiel: Ein kleines Haus mit rotem Dach, weißen Wänden, einer blauen Tür und zwei Fenstern. Das Haus sollte etwa 20 Steine hoch sein und einen kleinen Garten mit Blumen haben..."
+              maxlength="1000"
+            ></textarea>
+            <div class="char-counter"><span id="charCount">0</span>/1000</div>
+          </div>
+
+          <div class="quick-templates">
+            <div class="quick-templates-title">Schnellvorlagen:</div>
+            <div class="template-chips">
+              <button class="template-chip" data-template="house">🏠 Haus</button>
+              <button class="template-chip" data-template="car">🚗 Auto</button>
+              <button class="template-chip" data-template="spaceship">🚀 Raumschiff</button>
+              <button class="template-chip" data-template="animal">🦁 Tier</button>
+              <button class="template-chip" data-template="tower">🗼 Turm</button>
+              <button class="template-chip" data-template="robot">🤖 Roboter</button>
+            </div>
+          </div>
+
+          <div class="generate-section">
+            <button class="btn btn-generate" id="generateBtn">
+              <span>🧱</span>
+              Modell generieren
+            </button>
+          </div>
+
+          <div class="progress-container" id="progressContainer" style="display: none;">
+            <div class="progress-label">
+              <span id="progressText">Analysiere Beschreibung...</span>
+              <span id="progressPercent">0%</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Instructions & Parts Panel -->
+      <div class="panel" style="margin-top: 2rem;">
+        <div class="panel-header green">
+          <span class="panel-header-icon">📋</span>
+          <h2>Bauanleitung & Teile</h2>
+        </div>
+        <div class="panel-content">
+          <div class="tabs">
+            <button class="tab active" data-tab="instructions">📖 Anleitung</button>
+            <button class="tab" data-tab="parts">🧱 Teileliste</button>
+          </div>
+
+          <div id="instructionsTab" class="tab-content">
+            <div class="empty-state" id="instructionsEmpty">
+              <div class="empty-state-icon">📖</div>
+              <h3>Noch keine Anleitung</h3>
+              <p>Generiere ein Modell, um die Bauanleitung zu sehen</p>
+            </div>
+            <ul class="instructions-list" id="instructionsList" style="display: none;"></ul>
+          </div>
+
+          <div id="partsTab" class="tab-content" style="display: none;">
+            <div class="empty-state" id="partsEmpty">
+              <div class="empty-state-icon">🧱</div>
+              <h3>Noch keine Teile</h3>
+              <p>Generiere ein Modell, um die Teileliste zu sehen</p>
+            </div>
+            <table class="parts-table" id="partsTable" style="display: none;">
+              <thead>
+                <tr>
+                  <th>Teil</th>
+                  <th>Name</th>
+                  <th>Farbe</th>
+                  <th>Menge</th>
+                  <th>Quelle</th>
+                </tr>
+              </thead>
+              <tbody id="partsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Panel - 3D Viewer -->
+    <div class="right-column">
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-header-icon">🎮</span>
+          <h2>3D-Vorschau</h2>
+        </div>
+        <div class="panel-content">
+          <div class="viewer-container" id="viewerContainer">
+            <canvas id="three-canvas"></canvas>
+            
+            <div class="loading-overlay" id="viewerLoading">
+              <div class="loading-bricks">
+                <div class="loading-brick"></div>
+                <div class="loading-brick"></div>
+                <div class="loading-brick"></div>
+                <div class="loading-brick"></div>
+              </div>
+              <div class="loading-text">Baue Modell...</div>
+            </div>
+
+            <div class="viewer-info" id="viewerInfo">
+              <strong>0</strong> Teile | <strong>0</strong> Schritte
+            </div>
+
+            <div class="viewer-controls">
+              <button class="viewer-btn" id="rotateLeftBtn" title="Nach links drehen">⟲</button>
+              <button class="viewer-btn" id="rotateRightBtn" title="Nach rechts drehen">⟳</button>
+              <button class="viewer-btn" id="zoomInBtn" title="Vergrößern">+</button>
+              <button class="viewer-btn" id="zoomOutBtn" title="Verkleinern">−</button>
+              <button class="viewer-btn" id="resetViewBtn" title="Ansicht zurücksetzen">⌂</button>
+              <button class="viewer-btn" id="fullscreenBtn" title="Vollbild">⛶</button>
+            </div>
+          </div>
+
+          <div style="margin-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
+            <button class="btn btn-blue" id="saveModelBtn" disabled>
+              <span>💾</span>
+              Modell speichern
+            </button>
+            <button class="btn btn-secondary" id="shareModelBtn" disabled>
+              <span>🔗</span>
+              Teilen
+            </button>
+            <button class="btn btn-secondary" id="printInstructionsBtn" disabled>
+              <span>🖨️</span>
+              Anleitung drucken
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Export Modal -->
+  <div class="modal-overlay" id="exportModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>📤 Exportieren</h3>
+        <button class="modal-close" id="closeExportModal">✕</button>
+      </div>
+      <div class="modal-content">
+        <div class="export-options">
+          <div class="export-option" data-format="pdf">
+            <div class="export-option-icon">📄</div>
+            <div class="export-option-name">PDF</div>
+            <div class="export-option-desc">Bauanleitung als PDF</div>
+          </div>
+          <div class="export-option" data-format="json">
+            <div class="export-option-icon">📋</div>
+            <div class="export-option-name">JSON</div>
+            <div class="export-option-desc">Modelldaten</div>
+          </div>
+          <div class="export-option" data-format="parts">
+            <div class="export-option-icon">📊</div>
+            <div class="export-option-name">CSV</div>
+            <div class="export-option-desc">Teileliste</div>
+          </div>
+          <div class="export-option" data-format="image">
+            <div class="export-option-icon">🖼️</div>
+            <div class="export-option-name">Bild</div>
+            <div class="export-option-desc">3D-Vorschau als PNG</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Models Modal -->
+  <div class="modal-overlay" id="savedModelsModal">
+    <div class="modal" style="max-width: 700px;">
+      <div class="modal-header">
+        <h3>📁 Gespeicherte Modelle</h3>
+        <button class="modal-close" id="closeSavedModelsModal">✕</button>
+      </div>
+      <div class="modal-content">
+        <div class="saved-models-grid" id="savedModelsGrid">
+          <div class="empty-state">
+            <div class="empty-state-icon">📁</div>
+            <h3>Keine gespeicherten Modelle</h3>
+            <p>Speichere ein Modell, um es hier zu sehen</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Install PWA Banner -->
+  <div class="install-banner" id="installBanner">
+    <div class="install-banner-text">
+      <span>🧱</span>
+      <span>BrickBuilder als App installieren für Offline-Nutzung</span>
+    </div>
+    <div class="install-banner-actions">
+      <button class="btn btn-secondary" id="dismissInstall">Später</button>
+      <button class="btn btn-primary" id="installApp">Installieren</button>
+    </div>
+  </div>
+
+  <script>
+    // ============================================
+    // BrickBuilder - Complete JavaScript Application
+    // ============================================
+
+    // Global State
+    const AppState = {
+      currentModel: null,
+      isOffline: !navigator.onLine,
+      deferredPrompt: null,
+      scene: null,
+      camera: null,
+      renderer: null,
+      controls: {
+        isDragging: false,
+        previousMousePosition: { x: 0, y: 0 },
+        rotation: { x: 0.3, y: 0.5 },
+        zoom: 5
+      }
+    };
+
+    // ============================================
+    // IndexedDB Database Handler
+    // ============================================
+    const Database = {
+      dbName: 'BrickBuilderDB',
+      dbVersion: 1,
+      db: null,
+
+      async init() {
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open(this.dbName, this.dbVersion);
+
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            this.db = request.result;
+            resolve(this.db);
+          };
+
+          request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            
+            // Models store
+            if (!db.objectStoreNames.contains('models')) {
+              const modelsStore = db.createObjectStore('models', { keyPath: 'id' });
+              modelsStore.createIndex('createdAt', 'createdAt', { unique: false });
+              modelsStore.createIndex('name', 'name', { unique: false });
+            }
+
+            // Instructions store (for offline access)
+            if (!db.objectStoreNames.contains('instructions')) {
+              db.createObjectStore('instructions', { keyPath: 'modelId' });
+            }
+
+            // Parts cache
+            if (!db.objectStoreNames.contains('partsCache')) {
+              db.createObjectStore('partsCache', { keyPath: 'partId' });
+            }
+          };
+        });
+      },
+
+      async saveModel(model) {
+        return new Promise((resolve, reject) => {
+          const transaction = this.db.transaction(['models', 'instructions'], 'readwrite');
+          const modelsStore = transaction.objectStore('models');
+          const instructionsStore = transaction.objectStore('instructions');
+
+          modelsStore.put(model);
+          instructionsStore.put({
+            modelId: model.id,
+            instructions: model.instructions,
+            parts: model.parts
+          });
+
+          transaction.oncomplete = () => resolve(model);
+          transaction.onerror = () => reject(transaction.error);
+        });
+      },
+
+      async getModel(id) {
+        return new Promise((resolve, reject) => {
+          const transaction = this.db.transaction(['models'], 'readonly');
+          const store = transaction.objectStore('models');
+          const request = store.get(id);
+
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      },
+
+      async getAllModels() {
+        return new Promise((resolve, reject) => {
+          const transaction = this.db.transaction(['models'], 'readonly');
+          const store = transaction.objectStore('models');
+          const request = store.getAll();
+
+          request.onsuccess = () => resolve(request.result || []);
+          request.onerror = () => reject(request.error);
+        });
+      },
+
+      async deleteModel(id) {
+        return new Promise((resolve, reject) => {
+          const transaction = this.db.transaction(['models', 'instructions'], 'readwrite');
+          const modelsStore = transaction.objectStore('models');
+          const instructionsStore = transaction.objectStore('instructions');
+
+          modelsStore.delete(id);
+          instructionsStore.delete(id);
+
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error);
+        });
+      }
+    };
+
+    // ============================================
+    // LEGO Parts Library
+    // ============================================
+    const LegoLibrary = {
+      colors: {
+        red: { hex: '#E3000B', name: 'Rot' },
+        yellow: { hex: '#FFD500', name: 'Gelb' },
+        blue: { hex: '#006CB7', name: 'Blau' },
+        green: { hex: '#00852B', name: 'Grün' },
+        white: { hex: '#FFFFFF', name: 'Weiß' },
+        black: { hex: '#1B1B1B', name: 'Schwarz' },
+        orange: { hex: '#FF6D00', name: 'Orange' },
+        brown: { hex: '#633E1F', name: 'Braun' },
+        gray: { hex: '#9C9C9C', name: 'Grau' },
+        lightGray: { hex: '#C8C8C8', name: 'Hellgrau' },
+        darkGray: { hex: '#5C5C5C', name: 'Dunkelgrau' },
+        tan: { hex: '#D3BC8D', name: 'Beige' },
+        pink: { hex: '#FF9ECD', name: 'Pink' },
+        purple: { hex: '#8B00FF', name: 'Lila' }
+      },
+
+      parts: {
+        'brick_2x4': { name: 'Brick 2x4', dimensions: { x: 2, y: 1, z: 4 }, id: '3001' },
+        'brick_2x2': { name: 'Brick 2x2', dimensions: { x: 2, y: 1, z: 2 }, id: '3003' },
+        'brick_1x4': { name: 'Brick 1x4', dimensions: { x: 1, y: 1, z: 4 }, id: '3010' },
+        'brick_1x2': { name: 'Brick 1x2', dimensions: { x: 1, y: 1, z: 2 }, id: '3004' },
+        'brick_1x1': { name: 'Brick 1x1', dimensions: { x: 1, y: 1, z: 1 }, id: '3005' },
+        'plate_2x4': { name: 'Plate 2x4', dimensions: { x: 2, y: 0.33, z: 4 }, id: '3020' },
+        'plate_2x2': { name: 'Plate 2x2', dimensions: { x: 2, y: 0.33, z: 2 }, id: '3022' },
+        'plate_1x2': { name: 'Plate 1x2', dimensions: { x: 1, y: 0.33, z: 2 }, id: '3023' },
+        'slope_2x2': { name: 'Slope 2x2', dimensions: { x: 2, y: 1, z: 2 }, id: '3039', isSlope: true },
+        'slope_1x2': { name: 'Slope 1x2', dimensions: { x: 1, y: 1, z: 2 }, id: '3040', isSlope: true },
+        'tile_2x2': { name: 'Tile 2x2', dimensions: { x: 2, y: 0.33, z: 2 }, id: '3068', isFlat: true },
+        'tile_1x2': { name: 'Tile 1x2', dimensions: { x: 1, y: 0.33, z: 2 }, id: '3069', isFlat: true },
+        'window_1x2x2': { name: 'Window 1x2x2', dimensions: { x: 1, y: 2, z: 2 }, id: '60592', isWindow: true },
+        'door_1x4x6': { name: 'Door 1x4x6', dimensions: { x: 1, y: 6, z: 4 }, id: '60596', isDoor: true }
+      },
+
+      getColorHex(colorName) {
+        return this.colors[colorName]?.hex || '#CCCCCC';
+      },
+
+      getColorName(colorName) {
+        return this.colors[colorName]?.name || colorName;
+      }
+    };
+
+    // ============================================
+    // Model Generator (AI Simulation)
+    // ============================================
+    const ModelGenerator = {
+      templates: {
+        house: {
+          name: 'Einfaches Haus',
+          description: 'Ein gemütliches Haus mit Dach, Tür und Fenstern',
+          basePrompt: 'Ein kleines Haus mit rotem Dach, weißen Wänden, blauer Tür und Fenstern'
+        },
+        car: {
+          name: 'Einfaches Auto',
+          description: 'Ein kompaktes Auto mit Rädern',
+          basePrompt: 'Ein kleines rotes Auto mit schwarzen Rädern und Fenstern'
+        },
+        spaceship: {
+          name: 'Raumschiff',
+          description: 'Ein futuristisches Raumschiff',
+          basePrompt: 'Ein futuristisches graues Raumschiff mit blauen Triebwerken'
+        },
+        animal: {
+          name: 'Tier',
+          description: 'Ein niedliches Tier aus LEGO',
+          basePrompt: 'Ein süßer Hund aus LEGO mit braunem Fell'
+        },
+        tower: {
+          name: 'Turm',
+          description: 'Ein hoher Turm',
+          basePrompt: 'Ein hoher mittelalterlicher Turm aus grauen Steinen'
+        },
+        robot: {
+          name: 'Roboter',
+          description: 'Ein freundlicher Roboter',
+          basePrompt: 'Ein freundlicher Roboter mit eckigem Körper und leuchtenden Augen'
+        }
+      },
+
+      async generate(prompt) {
+        // Simulate AI processing with progress updates
+        const progressSteps = [
+          { text: 'Analysiere Beschreibung...', percent: 10 },
+          { text: 'Erstelle Grundstruktur...', percent: 30 },
+          { text: 'Wähle Teile aus...', percent: 50 },
+          { text: 'Generiere 3D-Modell...', percent: 70 },
+          { text: 'Erstelle Bauanleitung...', percent: 90 },
+          { text: 'Fertigstellung...', percent: 100 }
+        ];
+
+        for (const step of progressSteps) {
+          UI.updateProgress(step.text, step.percent);
+          await this.delay(400 + Math.random() * 300);
+        }
+
+        // Generate model based on prompt analysis
+        const model = this.generateModelFromPrompt(prompt);
+        return model;
+      },
+
+      generateModelFromPrompt(prompt) {
+        const lowerPrompt = prompt.toLowerCase();
+        
+        // Detect model type from prompt
+        let modelType = 'house';
+        if (lowerPrompt.includes('auto') || lowerPrompt.includes('car') || lowerPrompt.includes('fahrzeug')) {
+          modelType = 'car';
+        } else if (lowerPrompt.includes('raumschiff') || lowerPrompt.includes('spaceship') || lowerPrompt.includes('rakete')) {
+          modelType = 'spaceship';
+        } else if (lowerPrompt.includes('tier') || lowerPrompt.includes('hund') || lowerPrompt.includes('katze') || lowerPrompt.includes('animal')) {
+          modelType = 'animal';
+        } else if (lowerPrompt.includes('turm') || lowerPrompt.includes('tower') || lowerPrompt.includes('burg')) {
+          modelType = 'tower';
+        } else if (lowerPrompt.includes('roboter') || lowerPrompt.includes('robot')) {
+          modelType = 'robot';
+        }
+
+        // Detect colors from prompt
+        const detectedColors = this.detectColors(lowerPrompt);
+
+        // Generate model structure
+        return this.buildModel(modelType, detectedColors, prompt);
+      },
+
+      detectColors(prompt) {
+        const colorMappings = {
+          'rot': 'red', 'red': 'red',
+          'gelb': 'yellow', 'yellow': 'yellow',
+          'blau': 'blue', 'blue': 'blue',
+          'grün': 'green', 'green': 'green',
+          'weiß': 'white', 'white': 'white',
+          'schwarz': 'black', 'black': 'black',
+          'orange': 'orange',
+          'braun': 'brown', 'brown': 'brown',
+          'grau': 'gray', 'grey': 'gray', 'gray': 'gray',
+          'pink': 'pink', 'rosa': 'pink',
+          'lila': 'purple', 'purple': 'purple'
+        };
+
+        const detected = {};
+        for (const [word, color] of Object.entries(colorMappings)) {
+          if (prompt.includes(word)) {
+            detected[color] = true;
+          }
+        }
+
+        return Object.keys(detected).length > 0 ? Object.keys(detected) : ['red', 'white', 'blue'];
+      },
+
+      buildModel(type, colors, originalPrompt) {
+        const generators = {
+          house: () => this.generateHouse(colors),
+          car: () => this.generateCar(colors),
+          spaceship: () => this.generateSpaceship(colors),
+          animal: () => this.generateAnimal(colors),
+          tower: () => this.generateTower(colors),
+          robot: () => this.generateRobot(colors)
+        };
+
+        const modelData = generators[type]();
+        
+        return {
+          id: `model_${Date.now()}`,
+          name: this.templates[type].name,
+          description: originalPrompt,
+          type: type,
+          createdAt: new Date().toISOString(),
+          bricks: modelData.bricks,
+          instructions: modelData.instructions,
+          parts: modelData.parts,
+          totalParts: modelData.bricks.length,
+          totalSteps: modelData.instructions.length
+        };
+      },
+
+      generateHouse(colors) {
+        const wallColor = colors.includes('white') ? 'white' : colors[0] || 'white';
+        const roofColor = colors.includes('red') ? 'red' : colors[1] || 'red';
+        const doorColor = colors.includes('blue') ? 'blue' : colors[2] || 'blue';
+
+        const bricks = [];
+        const parts = {};
+
+        // Foundation
+        for (let x = 0; x < 6; x++) {
+          for (let z = 0; z < 4; z++) {
+            bricks.push({
+              type: 'plate_2x2',
+              position: { x: x * 2, y: 0, z: z * 2 },
+              color: 'gray'
+            });
+            this.addPart(parts, 'plate_2x2', 'gray');
+          }
+        }
+
+        // Walls
+        for (let layer = 0; layer < 4; layer++) {
+          // Front and back walls
+          for (let x = 0; x < 6; x++) {
+            if (layer < 2 || x !== 2) { // Leave door opening
+              bricks.push({
+                type: 'brick_2x2',
+                position: { x: x * 2, y: layer + 0.33, z: 0 },
+                color: wallColor
+              });
+              this.addPart(parts, 'brick_2x2', wallColor);
+            }
+            bricks.push({
+              type: 'brick_2x2',
+              position: { x: x * 2, y: layer + 0.33, z: 6 },
+              color: wallColor
+            });
+            this.addPart(parts, 'brick_2x2', wallColor);
+          }
+          // Side walls
+          for (let z = 1; z < 3; z++) {
+            bricks.push({
+              type: 'brick_2x2',
+              position: { x: 0, y: layer + 0.33, z: z * 2 },
+              color: wallColor
+            });
+            bricks.push({
+              type: 'brick_2x2',
+              position: { x: 10, y: layer + 0.33, z: z * 2 },
+              color: wallColor
+            });
+            this.addPart(parts, 'brick_2x2', wallColor, 2);
+          }
+        }
+
+        // Door
+        bricks.push({
+          type: 'brick_2x2',
+          position: { x: 4, y: 0.33, z: 0 },
+          color: doorColor
+        });
+        bricks.push({
+          type: 'brick_2x2',
+          position: { x: 4, y: 1.33, z: 0 },
+          color: doorColor
+        });
+        this.addPart(parts, 'brick_2x2', doorColor, 2);
+
+        // Windows
+        bricks.push({
+          type: 'tile_2x2',
+          position: { x: 2, y: 2.33, z: 0 },
+          color: 'lightGray'
+        });
+        bricks.push({
+          type: 'tile_2x2',
+          position: { x: 6, y: 2.33, z: 0 },
+          color: 'lightGray'
+        });
+        this.addPart(parts, 'tile_2x2', 'lightGray', 2);
+
+        // Roof
+        for (let x = -1; x < 7; x++) {
+          bricks.push({
+            type: 'slope_2x2',
+            position: { x: x * 2, y: 4.33, z: 1 },
+            color: roofColor,
+            rotation: { x: 0, y: 0, z: 0 }
+          });
+          bricks.push({
+            type: 'slope_2x2',
+            position: { x: x * 2, y: 4.33, z: 5 },
+            color: roofColor,
+            rotation: { x: 0, y: Math.PI, z: 0 }
+          });
+          this.addPart(parts, 'slope_2x2', roofColor, 2);
+        }
+
+        // Ridge
+        for (let x = -1; x < 7; x++) {
+          bricks.push({
+            type: 'tile_2x2',
+            position: { x: x * 2, y: 5.33, z: 3 },
+            color: roofColor
+          });
+          this.addPart(parts, 'tile_2x2', roofColor);
+        }
+
+        const instructions = [
+          {
+            step: 1,
+            title: 'Fundament legen',
+            description: 'Lege die grauen Platten als Fundament in einem 6x4 Raster',
+            parts: [{ type: 'plate_2x2', color: 'gray', quantity: 24 }]
+          },
+          {
+            step: 2,
+            title: 'Erste Wandreihe',
+            description: 'Baue die erste Reihe der Wände mit weißen Steinen, lasse eine Öffnung für die Tür',
+            parts: [{ type: 'brick_2x2', color: wallColor, quantity: 16 }]
+          },
+          {
+            step: 3,
+            title: 'Tür einsetzen',
+            description: 'Setze die blauen Steine als Tür ein',
+            parts: [{ type: 'brick_2x2', color: doorColor, quantity: 2 }]
+          },
+          {
+            step: 4,
+            title: 'Wände hochziehen',
+            description: 'Baue 3 weitere Reihen Wände',
+            parts: [{ type: 'brick_2x2', color: wallColor, quantity: 48 }]
+          },
+          {
+            step: 5,
+            title: 'Fenster einsetzen',
+            description: 'Füge die hellgrauen Fliesen als Fenster ein',
+            parts: [{ type: 'tile_2x2', color: 'lightGray', quantity: 2 }]
+          },
+          {
+            step: 6,
+            title: 'Dach bauen',
+            description: 'Setze die roten Schrägsteine für das Dach',
+            parts: [{ type: 'slope_2x2', color: roofColor, quantity: 16 }]
+          },
+          {
+            step: 7,
+            title: 'Dachfirst',
+            description: 'Vervollständige das Dach mit den Firstziegeln',
+            parts: [{ type: 'tile_2x2', color: roofColor, quantity: 8 }]
+          }
+        ];
+
+        return { bricks, instructions, parts: this.formatParts(parts) };
+      },
+
+      generateCar(colors) {
+        const bodyColor = colors[0] || 'red';
+        const bricks = [];
+        const parts = {};
+
+        // Chassis
+        for (let x = 0; x < 4; x++) {
+          bricks.push({
+            type: 'plate_2x4',
+            position: { x: x * 4, y: 0, z: 0 },
+            color: 'black'
+          });
+          this.addPart(parts, 'plate_2x4', 'black');
+        }
+
+        // Body
+        for (let x = 0; x < 3; x++) {
+          bricks.push({
+            type: 'brick_2x4',
+            position: { x: x * 4 + 2, y: 0.33, z: 0 },
+            color: bodyColor
+          });
+          this.addPart(parts, 'brick_2x4', bodyColor);
+        }
+
+        // Cabin
+        bricks.push({
+          type: 'brick_2x2',
+          position: { x: 4, y: 1.33, z: 0 },
+          color: bodyColor
+        });
+        bricks.push({
+          type: 'brick_2x2',
+          position: { x: 6, y: 1.33, z: 0 },
+          color: bodyColor
+        });
+        this.addPart(parts, 'brick_2x2', bodyColor, 2);
+
+        // Windows
+        bricks.push({
+          type: 'tile_2x2',
+          position: { x: 4, y: 2.33, z: 0 },
+          color: 'lightGray'
+        });
+        bricks.push({
+          type: 'tile_2x2',
+          position: { x: 6, y: 2.33, z: 0 },
+          color: 'lightGray'
+        });
+        this.addPart(parts, 'tile_2x2', 'lightGray', 2);
+
+        // Wheels (represented as black circles)
+        const wheelPositions = [
+          { x: 2, y: -0.5, z: -1 },
+          { x: 2, y: -0.5, z: 1 },
+          { x: 10, y: -0.5, z: -1 },
+          { x: 10, y: -0.5, z: 1 }
+        ];
+        wheelPositions.forEach(pos => {
+          bricks.push({
+            type: 'brick_1x1',
+            position: pos,
+            color: 'black',
+            isWheel: true
+          });
+        });
+        this.addPart(parts, 'brick_1x1', 'black', 4);
+
+        const instructions = [
+          {
+            step: 1,
+            title: 'Chassis bauen',
+            description: 'Lege die schwarzen Platten als Basis',
+            parts: [{ type: 'plate_2x4', color: 'black', quantity: 4 }]
+          },
+          {
+            step: 2,
+            title: 'Karosserie',
+            description: 'Baue den Unterbau der Karosserie',
+            parts: [{ type: 'brick_2x4', color: bodyColor, quantity: 3 }]
+          },
+          {
+            step: 3,
+            title: 'Kabine',
+            description: 'Setze die Kabine auf',
+            parts: [{ type: 'brick_2x2', color: bodyColor, quantity: 2 }]
+          },
+          {
+            step: 4,
+            title: 'Fenster',
+            description: 'Füge die Fenster hinzu',
+            parts: [{ type: 'tile_2x2', color: 'lightGray', quantity: 2 }]
+          },
+          {
+            step: 5,
+            title: 'Räder',
+            description: 'Befestige die Räder',
+            parts: [{ type: 'brick_1x1', color: 'black', quantity: 4 }]
+          }
+        ];
+
+        return { bricks, instructions, parts: this.formatParts(parts) };
+      },
+
+      generateSpaceship(colors) {
+        const bodyColor = colors.includes('gray') ? 'gray' : colors[0] || 'gray';
+        const accentColor = colors.includes('blue') ? 'blue' : colors[1] || 'blue';
+        const bricks = [];
+        const parts = {};
+
+        // Cockpit
+        bricks.push({
+          type: 'slope_2x2',
+          position: { x: 0, y: 0, z: 0 },
+          color: 'lightGray'
+        });
+        this.addPart(parts, 'slope_2x2', 'lightGray');
+
+        // Body
+        for (let x = 1; x < 5; x++) {
+          bricks.push({
+            type: 'brick_2x4',
+            position: { x: x * 2, y: 0, z: 0 },
+            color: bodyColor
+          });
+          this.addPart(parts, 'brick_2x4', bodyColor);
+        }
+
+        // Wings
+        for (let i = 0; i < 3; i++) {
+          bricks.push({
+            type: 'plate_2x4',
+            position: { x: 4 + i * 2, y: 0, z: -3 },
+            color: bodyColor
+          });
+          bricks.push({
+            type: 'plate_2x4',
+            position: { x: 4 + i * 2, y: 0, z: 3 },
+            color: bodyColor
+          });
+          this.addPart(parts, 'plate_2x4', bodyColor, 2);
+        }
+
+        // Engines
+        for (let z = -1; z <= 1; z += 2) {
+          bricks.push({
+            type: 'brick_1x2',
+            position: { x: 10, y: 0, z: z },
+            color: accentColor
+          });
+          this.addPart(parts, 'brick_1x2', accentColor);
+        }
+
+        // Engine glow
+        bricks.push({
+          type: 'tile_1x2',
+          position: { x: 11, y: 0, z: -1 },
+          color: 'orange'
+        });
+        bricks.push({
+          type: 'tile_1x2',
+          position: { x: 11, y: 0, z: 1 },
+          color: 'orange'
+        });
+        this.addPart(parts, 'tile_1x2', 'orange', 2);
+
+        const instructions = [
+          {
+            step: 1,
+            title: 'Cockpit',
+            description: 'Baue das Cockpit mit Schrägstein',
+            parts: [{ type: 'slope_2x2', color: 'lightGray', quantity: 1 }]
+          },
+          {
+            step: 2,
+            title: 'Rumpf',
+            description: 'Baue den Hauptrumpf',
+            parts: [{ type: 'brick_2x4', color: bodyColor, quantity: 4 }]
+          },
+          {
+            step: 3,
+            title: 'Flügel',
+            description: 'Befestige die Flügel links und rechts',
+            parts: [{ type: 'plate_2x4', color: bodyColor, quantity: 6 }]
+          },
+          {
+            step: 4,
+            title: 'Triebwerke',
+            description: 'Montiere die Triebwerke',
+            parts: [{ type: 'brick_1x2', color: accentColor, quantity: 2 }]
+          },
+          {
+            step: 5,
+            title: 'Triebwerksglühen',
+            description: 'Füge die orangefarbenen Triebwerkseffekte hinzu',
+            parts: [{ type: 'tile_1x2', color: 'orange', quantity: 2 }]
+          }
+        ];
+
+        return { bricks, instructions, parts: this.formatParts(parts) };
+      },
+
+      generateAnimal(colors) {
+        const bodyColor = colors.includes('brown') ? 'brown' : colors[0] || 'brown';
+        const bricks = [];
+        const parts = {};
+
+        // Body
+        for (let x = 0; x < 3; x++) {
+          bricks.push({
+            type: 'brick_2x2',
+            position: { x: x * 2, y: 1, z: 0 },
+            color: bodyColor
+          });
+          this.addPart(parts, 'brick_2x2', bodyColor);
+        }
+
+        // Legs
+        const legPositions = [
+          { x: 0, y: 0, z: -0.5 },
+          { x: 0, y: 0, z: 0.5 },
+          { x: 4, y: 0, z: -0.5 },
+          { x: 4, y: 0, z: 0.5 }
+        ];
+        legPositions.forEach(pos => {
+          bricks.push({
+            type: 'brick_1x1',
+            position: pos,
+            color: bodyColor
+          });
+        });
+        this.addPart(parts, 'brick_1x1', bodyColor, 4);
+
+        // Head
+        bricks.push({
+          type: 'brick_2x2',
+          position: { x: -2, y: 1.5, z: 0 },
+          color: bodyColor
+        });
+        this.addPart(parts, 'brick_2x2', bodyColor);
+
+        // Eyes
+        bricks.push({
+          type: 'tile_1x2',
+          position: { x: -2.5, y: 2.5, z: 0 },
+          color: 'white'
+        });
+        this.addPart(parts, 'tile_1x2', 'white');
+
+        // Nose
+        bricks.push({
+          type: 'brick_1x1',
+          position: { x: -3, y: 1.5, z: 0 },
+          color: 'black'
+        });
+        this.addPart(parts, 'brick_1x1', 'black');
+
+        // Tail
+        bricks.push({
+          type: 'brick_1x1',
+          position: { x: 6, y: 1.5, z: 0 },
+          color: bodyColor
+        });
+        this.addPart(parts, 'brick_1x1', bodyColor);
+
+        const instructions = [
+          {
+            step: 1,
+            title: 'Beine',
+            description: 'Setze die vier Beine',
+            parts: [{ type: 'brick_1x1', color: bodyColor, quantity: 4 }]
+          },
+          {
+            step: 2,
+            title: 'Körper',
+            description: 'Baue den Körper auf die Beine',
+            parts: [{ type: 'brick_2x2', color: bodyColor, quantity: 3 }]
+          },
+          {
+            step: 3,
+            title: 'Kopf',
+            description: 'Füge den Kopf hinzu',
+            parts: [{ type: 'brick_2x2', color: bodyColor, quantity: 1 }]
+          },
+          {
+            step: 4,
+            title: 'Gesicht',
+            description: 'Füge Augen und Nase hinzu',
+            parts: [
+              { type: 'tile_1x2', color: 'white', quantity: 1 },
+              { type: 'brick_1x1', color: 'black', quantity: 1 }
+            ]
+          },
+          {
+            step: 5,
+            title: 'Schwanz',
+            description: 'Befestige den Schwanz',
+            parts: [{ type: 'brick_1x1', color: bodyColor, quantity: 1 }]
+          }
+        ];
+
+        return { bricks, instructions, parts: this.formatParts(parts) };
+      },
+
+      generateTower(colors) {
+        const mainColor = colors.includes('gray') ? 'gray' : colors[0] || 'gray';
+        const accentColor = colors.includes('brown') ? 'brown' : colors[1] || 'brown';
+        const bricks = [];
+        const parts = {};
+
+        // Base
+        for (let x = 0; x < 3; x++) {
+          for (let z = 0; z < 3; z++) {
+            bricks.push({
+              type: 'plate_2x2',
+              position: { x: x * 2, y: 0, z: z * 2 },
+              color: mainColor
+            });
+            this.addPart(parts, 'plate_2x2', mainColor);
+          }
+        }
+
+        // Tower layers
+        for (let layer = 0; layer < 8; layer++) {
+          // Outer walls
+          for (let x = 0; x < 3; x++) {
+            bricks.push({
+              type: 'brick_2x2',
+              position: { x: x * 2, y: layer + 0.33, z: 0 },
+              color: mainColor
+            });
+            bricks.push({
+              type: 'brick_2x2',
+              position: { x: x * 2, y: layer + 0.33, z: 4 },
+              color: mainColor
+            });
+            this.addPart(parts, 'brick_2x2', mainColor, 2);
+          }
+          for (let z = 1; z < 2; z++) {
+            bricks.push({
+              type: 'brick_2x2',
+              position: { x: 0, y: layer + 0.33, z: z * 2 },
+              color: mainColor
+            });
+            bricks.push({
+              type: 'brick_2x2',
+              position: { x: 4, y: layer + 0.33, z: z * 2 },
+              color: mainColor
+            });
+            this.addPart(parts, 'brick_2x2', mainColor, 2);
+          }
+        }
+
+        // Battlements
+        for (let x = 0; x < 3; x++) {
+          bricks.push({
+            type: 'brick_1x1',
+            position: { x: x * 2, y: 8.33, z: 0 },
+            color: mainColor
+          });
+          bricks.push({
+            type: 'brick_1x1',
+            position: { x: x * 2, y: 8.33, z: 4 },
+            color: mainColor
+          });
+          this.addPart(parts, 'brick_1x1', mainColor, 2);
+        }
+
+        // Door
+        bricks.push({
+          type: 'brick_1x2',
+          position: { x: 2, y: 0.33, z: 0 },
+          color: accentColor
+        });
+        bricks.push({
+          type: 'brick_1x2',
+          position: { x: 2, y: 1.33, z: 0 },
+          color: accentColor
+        });
+        this.addPart(parts, 'brick_1x2', accentColor, 2);
+
+        const instructions = [
+          {
+            step: 1,
+            title: 'Fundament',
+            description: 'Lege das quadratische Fundament',
+            parts: [{ type: 'plate_2x2', color: mainColor, quantity: 9 }]
+          },
+          {
+            step: 2,
+            title: 'Erste Wandschichten',
+            description: 'Baue die ersten 4 Schichten der Turmwände',
+            parts: [{ type: 'brick_2x2', color: mainColor, quantity: 40 }]
+          },
+          {
+            step: 3,
+            title: 'Tür einsetzen',
+            description: 'Füge die Holztür ein',
+            parts: [{ type: 'brick_1x2', color: accentColor, quantity: 2 }]
+          },
+          {
+            step: 4,
+            title: 'Obere Wandschichten',
+            description: 'Vervollständige die oberen 4 Schichten',
+            parts: [{ type: 'brick_2x2', color: mainColor, quantity: 40 }]
+          },
+          {
+            step: 5,
+            title: 'Zinnen',
+            description: 'Füge die Zinnen oben hinzu',
+            parts: [{ type: 'brick_1x1', color: mainColor, quantity: 6 }]
+          }
+        ];
+
+        return { bricks, instructions, parts: this.formatParts(parts) };
+      },
+
+      generateRobot(colors) {
+        const bodyColor = colors.includes('gray') ? 'gray' : colors[0] || 'gray';
+        const accentColor = colors.includes('blue') ? 'blue' : colors[1] || 'blue';
+        const bricks = [];
+        const parts = {};
+
+        // Feet
+        bricks.push({
+          type: 'plate_2x4',
+          position: { x: -1, y: 0, z: 0 },
+          color: 'darkGray'
+        });
+        bricks.push({
+          type: 'plate_2x4',
+          position: { x: 3, y: 0, z: 0 },
+          color: 'darkGray'
+        });
+        this.addPart(parts, 'plate_2x4', 'darkGray', 2);
+
+        // Legs
+        bricks.push({
+          type: 'brick_2x2',
+          position: { x: 0, y: 0.33, z: 0 },
+          color: bodyColor
+        });
+        bricks.push({
+          type: 'brick_2x2',
+          position: { x: 3, y: 0.33, z: 0 },
+          color: bodyColor
+        });
+        this.addPart(parts, 'brick_2x2', bodyColor, 2);
+
+        // Body
+        for (let layer = 0; layer < 3; layer++) {
+          bricks.push({
+            type: 'brick_2x4',
+            position: { x: 0.5, y: 1.33 + layer, z: 0 },
+            color: bodyColor
+          });
+          this.addPart(parts, 'brick_2x4', bodyColor);
+        }
+
+        // Chest light
+        bricks.push({
+          type: 'tile_2x2',
+          position: { x: 1.5, y: 2.33, z: -0.5 },
+          color: accentColor
+        });
+        this.addPart(parts, 'tile_2x2', accentColor);
+
+        // Arms
+        bricks.push({
+          type: 'brick_1x2',
+          position: { x: -1, y: 2.33, z: 0 },
+          color: bodyColor
+        });
+        bricks.push({
+          type: 'brick_1x2',
+          position: { x: 5, y: 2.33, z: 0 },
+          color: bodyColor
+        });
+        this.addPart(parts, 'brick_1x2', bodyColor, 2);
+
+        // Hands
+        bricks.push({
+          type: 'brick_1x1',
+          position: { x: -1, y: 1.33, z: 0 },
+          color: 'darkGray'
+        });
+        bricks.push({
+          type: 'brick_1x1',
+          position: { x: 5, y: 1.33, z: 0 },
+          color: 'darkGray'
+        });
+        this.addPart(parts, 'brick_1x1', 'darkGray', 2);
+
+        // Head
+        bricks.push({
+          type: 'brick_2x2',
+          position: { x: 1, y: 4.33, z: 0 },
+          color: bodyColor
+        });
+        bricks.push({
+          type: 'brick_2x2',
+          position: { x: 2.5, y: 4.33, z: 0 },
+          color: bodyColor
+        });
+        this.addPart(parts, 'brick_2x2', bodyColor, 2);
+
+        // Eyes
+        bricks.push({
+          type: 'tile_1x2',
+          position: { x: 1, y: 5.33, z: -0.5 },
+          color: 'yellow'
+        });
+        bricks.push({
+          type: 'tile_1x2',
+          position: { x: 3, y: 5.33, z: -0.5 },
+          color: 'yellow'
+        });
+        this.addPart(parts, 'tile_1x2', 'yellow', 2);
+
+        // Antenna
+        bricks.push({
+          type: 'brick_1x1',
+          position: { x: 2, y: 5.33, z: 0 },
+          color: accentColor
+        });
+        this.addPart(parts, 'brick_1x1', accentColor);
+
+        const instructions = [
+          {
+            step: 1,
+            title: 'Füße',
+            description: 'Lege die Fußplatten',
+            parts: [{ type: 'plate_2x4', color: 'darkGray', quantity: 2 }]
+          },
+          {
+            step: 2,
+            title: 'Beine',
+            description: 'Baue die Beine auf',
+            parts: [{ type: 'brick_2x2', color: bodyColor, quantity: 2 }]
+          },
+          {
+            step: 3,
+            title: 'Körper',
+            description: 'Baue den Roboterkörper',
+            parts: [{ type: 'brick_2x4', color: bodyColor, quantity: 3 }]
+          },
+          {
+            step: 4,
+            title: 'Brustlicht',
+            description: 'Füge das leuchtende Brustpanel hinzu',
+            parts: [{ type: 'tile_2x2', color: accentColor, quantity: 1 }]
+          },
+          {
+            step: 5,
+            title: 'Arme',
+            description: 'Befestige die Arme',
+            parts: [{ type: 'brick_1x2', color: bodyColor, quantity: 2 }]
+          },
+          {
+            step: 6,
+            title: 'Hände',
+            description: 'Füge die Hände hinzu',
+            parts: [{ type: 'brick_1x1', color: 'darkGray', quantity: 2 }]
+          },
+          {
+            step: 7,
+            title: 'Kopf',
+            description: 'Setze den Kopf auf',
+            parts: [{ type: 'brick_2x2', color: bodyColor, quantity: 2 }]
+          },
+          {
+            step: 8,
+            title: 'Gesicht',
+            description: 'Füge Augen und Antenne hinzu',
+            parts: [
+              { type: 'tile_1x2', color: 'yellow', quantity: 2 },
+              { type: 'brick_1x1', color: accentColor, quantity: 1 }
+            ]
+          }
+        ];
+
+        return { bricks, instructions, parts: this.formatParts(parts) };
+      },
+
+      addPart(parts, type, color, quantity = 1) {
+        const key = `${type}_${color}`;
+        if (!parts[key]) {
+          parts[key] = { type, color, quantity: 0 };
+        }
+        parts[key].quantity += quantity;
+      },
+
+      formatParts(partsObj) {
+        return Object.values(partsObj).map(part => ({
+          ...part,
+          name: LegoLibrary.parts[part.type]?.name || part.type,
+          partId: LegoLibrary.parts[part.type]?.id || 'N/A',
+          colorName: LegoLibrary.getColorName(part.color),
+          colorHex: LegoLibrary.getColorHex(part.color)
+        }));
+      },
+
+      delay(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+      }
+    };
+
+    // ============================================
+    // Three.js 3D Renderer
+    // ============================================
+    const Renderer3D = {
+      init() {
+        const container = document.getElementById('viewerContainer');
+        const canvas = document.getElementById('three-canvas');
+
+        // Scene setup
+        AppState.scene = new THREE.Scene();
+        AppState.scene.background = new THREE.Color(0xE8F4FC);
+
+        // Camera setup
+        const aspect = container.clientWidth / container.clientHeight;
+        AppState.camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 1000);
+        AppState.camera.position.set(15, 12, 15);
+        AppState.camera.lookAt(0, 2, 0);
+
+        // Renderer setup
+        AppState.renderer = new THREE.WebGLRenderer({
+          canvas: canvas,
+          antialias: true
+        });
+        AppState.renderer.setSize(container.clientWidth, container.clientHeight);
+        AppState.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        AppState.renderer.shadowMap.enabled = true;
+        AppState.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        AppState.scene.add(ambientLight);
+
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        directionalLight.position.set(10, 20, 10);
+        directionalLight.castShadow = true;
+        directionalLight.shadow.mapSize.width = 2048;
+        directionalLight.shadow.mapSize.height = 2048;
+        AppState.scene.add(directionalLight);
+
+        // Ground plane
+        const groundGeometry = new THREE.PlaneGeometry(50, 50);
+        const groundMaterial = new THREE.MeshStandardMaterial({
+          color: 0x88CC88,
+          roughness: 0.8
+        });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.1;
+        ground.receiveShadow = true;
+        AppState.scene.add(ground);
+
+        // Grid helper
+        const gridHelper = new THREE.GridHelper(50, 50, 0x999999, 0xDDDDDD);
+        gridHelper.position.y = 0;
+        AppState.scene.add(gridHelper);
+
+        // Mouse controls
+        this.setupControls(canvas);
+
+        // Start animation loop
+        this.animate();
+
+        // Handle resize
+        window.addEventListener('resize', () => this.handleResize());
+      },
+
+      setupControls(canvas) {
+        canvas.addEventListener('mousedown', (e) => {
+          AppState.controls.isDragging = true;
+          AppState.controls.previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+          if (!AppState.controls.isDragging) return;
+
+          const deltaX = e.clientX - AppState.controls.previousMousePosition.x;
+          const deltaY = e.clientY - AppState.controls.previousMousePosition.y;
+
+          AppState.controls.rotation.y += deltaX * 0.01;
+          AppState.controls.rotation.x += deltaY * 0.01;
+          AppState.controls.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, AppState.controls.rotation.x));
+
+          AppState.controls.previousMousePosition = { x: e.clientX, y: e.clientY };
+          this.updateCameraPosition();
+        });
+
+        canvas.addEventListener('mouseup', () => {
+          AppState.controls.isDragging = false;
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+          AppState.controls.isDragging = false;
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          AppState.controls.zoom += e.deltaY * 0.01;
+          AppState.controls.zoom = Math.max(2, Math.min(20, AppState.controls.zoom));
+          this.updateCameraPosition();
+        });
+
+        // Touch support
+        canvas.addEventListener('touchstart', (e) => {
+          if (e.touches.length === 1) {
+            AppState.controls.isDragging = true;
+            AppState.controls.previousMousePosition = {
+              x: e.touches[0].clientX,
+              y: e.touches[0].clientY
+            };
+          }
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+          if (!AppState.controls.isDragging || e.touches.length !== 1) return;
+
+          const deltaX = e.touches[0].clientX - AppState.controls.previousMousePosition.x;
+          const deltaY = e.touches[0].clientY - AppState.controls.previousMousePosition.y;
+
+          AppState.controls.rotation.y += deltaX * 0.01;
+          AppState.controls.rotation.x += deltaY * 0.01;
+          AppState.controls.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, AppState.controls.rotation.x));
+
+          AppState.controls.previousMousePosition = {
+            x: e.touches[0].clientX,
+            y: e.touches[0].clientY
+          };
+          this.updateCameraPosition();
+        });
+
+        canvas.addEventListener('touchend', () => {
+          AppState.controls.isDragging = false;
+        });
+      },
+
+      updateCameraPosition() {
+        const { rotation, zoom } = AppState.controls;
+        const distance = zoom * 3;
+
+        AppState.camera.position.x = Math.sin(rotation.y) * Math.cos(rotation.x) * distance;
+        AppState.camera.position.y = Math.sin(rotation.x) * distance + 5;
+        AppState.camera.position.z = Math.cos(rotation.y) * Math.cos(rotation.x) * distance;
+        AppState.camera.lookAt(0, 2, 0);
+      },
+
+      handleResize() {
+        const container = document.getElementById('viewerContainer');
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+
+        AppState.camera.aspect = width / height;
+        AppState.camera.updateProjectionMatrix();
+        AppState.renderer.setSize(width, height);
+      },
+
+      animate() {
+        requestAnimationFrame(() => this.animate());
+        AppState.renderer.render(AppState.scene, AppState.camera);
+      },
+
+      clearModel() {
+        // Remove all LEGO bricks from scene
+        const toRemove = [];
+        AppState.scene.traverse((child) => {
+          if (child.userData.isLegoBrick) {
+            toRemove.push(child);
+          }
+        });
+        toRemove.forEach(obj => {
+          AppState.scene.remove(obj);
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) obj.material.dispose();
+        });
+      },
+
+      renderModel(model) {
+        this.clearModel();
+
+        if (!model || !model.bricks) return;
+
+        const brickScale = 0.8; // LEGO unit scale
+
+        model.bricks.forEach((brick, index) => {
+          const part = LegoLibrary.parts[brick.type];
+          if (!part) return;
+
+          const colorHex = LegoLibrary.getColorHex(brick.color);
+          const color = new THREE.Color(colorHex);
+
+          // Create brick geometry
+          let geometry;
+          if (part.isSlope) {
+            geometry = this.createSlopeGeometry(part.dimensions, brickScale);
+          } else if (brick.isWheel) {
+            geometry = new THREE.CylinderGeometry(
+              brickScale * 0.4,
+              brickScale * 0.4,
+              brickScale * 0.3,
+              16
+            );
+          } else {
+            geometry = this.createBrickGeometry(part.dimensions, brickScale, !part.isFlat);
+          }
+
+          // Material
+          const material = new THREE.MeshStandardMaterial({
+            color: color,
+            roughness: 0.3,
+            metalness: 0.1
+          });
+
+          const mesh = new THREE.Mesh(geometry, material);
+          mesh.userData.isLegoBrick = true;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+
+          // Position
+          mesh.position.set(
+            brick.position.x * brickScale - 4,
+            brick.position.y * brickScale,
+            brick.position.z * brickScale - 2
+          );
+
+          // Rotation
+          if (brick.rotation) {
+            mesh.rotation.set(brick.rotation.x, brick.rotation.y, brick.rotation.z);
+          }
+
+          // Wheel rotation
+          if (brick.isWheel) {
+            mesh.rotation.z = Math.PI / 2;
+          }
+
+          AppState.scene.add(mesh);
+        });
+      },
+
+      createBrickGeometry(dimensions, scale, hasStuds = true) {
+        const width = dimensions.x * scale;
+        const height = dimensions.y * scale;
+        const depth = dimensions.z * scale;
+
+        const group = new THREE.Group();
+
+        // Main brick body
+        const bodyGeometry = new THREE.BoxGeometry(width, height, depth);
+        
+        if (hasStuds) {
+          // Add studs on top
+          const studRadius = scale * 0.24;
+          const studHeight = scale * 0.17;
+          const studsX = dimensions.x;
+          const studsZ = dimensions.z;
+
+          const mergedGeometries = [bodyGeometry];
+
+          for (let sx = 0; sx < studsX; sx++) {
+            for (let sz = 0; sz < studsZ; sz++) {
+              const studGeometry = new THREE.CylinderGeometry(studRadius, studRadius, studHeight, 8);
+              const studX = (sx - (studsX - 1) / 2) * scale;
+              const studY = height / 2 + studHeight / 2;
+              const studZ = (sz - (studsZ - 1) / 2) * scale;
+              studGeometry.translate(studX, studY, studZ);
+              mergedGeometries.push(studGeometry);
+            }
+          }
+
+          // Simple merged geometry approach
+          return mergedGeometries[0]; // Return just the body for simplicity
+        }
+
+        return bodyGeometry;
+      },
+
+      createSlopeGeometry(dimensions, scale) {
+        const width = dimensions.x * scale;
+        const height = dimensions.y * scale;
+        const depth = dimensions.z * scale;
+
+        const shape = new THREE.Shape();
+        shape.moveTo(-depth / 2, 0);
+        shape.lineTo(depth / 2, 0);
+        shape.lineTo(depth / 2, height);
+        shape.lineTo(-depth / 2, 0);
+
+        const extrudeSettings = {
+          steps: 1,
+          depth: width,
+          bevelEnabled: false
+        };
+
+        const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+        geometry.rotateY(Math.PI / 2);
+        geometry.translate(0, 0, 0);
+
+        return geometry;
+      },
+
+      rotateLeft() {
+        AppState.controls.rotation.y -= 0.3;
+        this.updateCameraPosition();
+      },
+
+      rotateRight() {
+        AppState.controls.rotation.y += 0.3;
+        this.updateCameraPosition();
+      },
+
+      zoomIn() {
+        AppState.controls.zoom = Math.max(2, AppState.controls.zoom - 1);
+        this.updateCameraPosition();
+      },
+
+      zoomOut() {
+        AppState.controls.zoom = Math.min(20, AppState.controls.zoom + 1);
+        this.updateCameraPosition();
+      },
+
+      resetView() {
+        AppState.controls.rotation = { x: 0.3, y: 0.5 };
+        AppState.controls.zoom = 5;
+        this.updateCameraPosition();
+      },
+
+      toggleFullscreen() {
+        const container = document.getElementById('viewerContainer');
+        if (document.fullscreenElement) {
+          document.exitFullscreen();
+        } else {
+          container.requestFullscreen();
+        }
+      },
+
+      captureScreenshot() {
+        AppState.renderer.render(AppState.scene, AppState.camera);
+        return AppState.renderer.domElement.toDataURL('image/png');
+      }
+    };
+
+    // ============================================
+    // UI Controller
+    // ============================================
+    const UI = {
+      init() {
+        this.bindEvents();
+        this.loadSavedModels();
+      },
+
+      bindEvents() {
+        // Text input
+        const promptInput = document.getElementById('promptInput');
+        const charCount = document.getElementById('charCount');
+        promptInput.addEventListener('input', () => {
+          charCount.textContent = promptInput.value.length;
+        });
+
+        // Template chips
+        document.querySelectorAll('.template-chip').forEach(chip => {
+          chip.addEventListener('click', () => {
+            const template = chip.dataset.template;
+            const templateData = ModelGenerator.templates[template];
+            if (templateData) {
+              promptInput.value = templateData.basePrompt;
+              charCount.textContent = promptInput.value.length;
+            }
+          });
+        });
+
+        // Generate button
+        document.getElementById('generateBtn').addEventListener('click', () => {
+          this.handleGenerate();
+        });
+
+        // Tabs
+        document.querySelectorAll('.tab').forEach(tab => {
+          tab.addEventListener('click', () => {
+            const tabName = tab.dataset.tab;
+            this.switchTab(tabName);
+          });
+        });
+
+        // 3D viewer controls
+        document.getElementById('rotateLeftBtn').addEventListener('click', () => Renderer3D.rotateLeft());
+        document.getElementById('rotateRightBtn').addEventListener('click', () => Renderer3D.rotateRight());
+        document.getElementById('zoomInBtn').addEventListener('click', () => Renderer3D.zoomIn());
+        document.getElementById('zoomOutBtn').addEventListener('click', () => Renderer3D.zoomOut());
+        document.getElementById('resetViewBtn').addEventListener('click', () => Renderer3D.resetView());
+        document.getElementById('fullscreenBtn').addEventListener('click', () => Renderer3D.toggleFullscreen());
+
+        // Action buttons
+        document.getElementById('saveModelBtn').addEventListener('click', () => this.saveCurrentModel());
+        document.getElementById('shareModelBtn').addEventListener('click', () => this.shareModel());
+        document.getElementById('printInstructionsBtn').addEventListener('click', () => this.printInstructions());
+
+        // Export modal
+        document.getElementById('exportBtn').addEventListener('click', () => this.showModal('exportModal'));
+        document.getElementById('closeExportModal').addEventListener('click', () => this.hideModal('exportModal'));
+        document.querySelectorAll('.export-option').forEach(option => {
+          option.addEventListener('click', () => {
+            const format = option.dataset.format;
+            this.exportModel(format);
+          });
+        });
+
+        // Saved models modal
+        document.getElementById('savedModelsBtn').addEventListener('click', () => {
+          this.loadSavedModels();
+          this.showModal('savedModelsModal');
+        });
+        document.getElementById('closeSavedModelsModal').addEventListener('click', () => this.hideModal('savedModelsModal'));
+
+        // Modal overlay clicks
+        document.querySelectorAll('.modal-overlay').forEach(overlay => {
+          overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) {
+              this.hideModal(overlay.id);
+            }
+          });
+        });
+
+        // PWA install
+        document.getElementById('installApp').addEventListener('click', () => this.installPWA());
+        document.getElementById('dismissInstall').addEventListener('click', () => {
+          document.getElementById('installBanner').classList.remove('visible');
+        });
+
+        // Online/offline events
+        window.addEventListener('online', () => this.updateOnlineStatus(true));
+        window.addEventListener('offline', () => this.updateOnlineStatus(false));
+      },
+
+      async handleGenerate() {
+        const prompt = document.getElementById('promptInput').value.trim();
+        
+        if (!prompt) {
+          this.showToast('Bitte beschreibe dein Modell', 'error');
+          return;
+        }
+
+        if (prompt.length < 10) {
+          this.showToast('Beschreibung zu kurz. Bitte gib mehr Details an.', 'error');
+          return;
+        }
+
+        // Show loading state
+        const generateBtn = document.getElementById('generateBtn');
+        const progressContainer = document.getElementById('progressContainer');
+        const viewerLoading = document.getElementById('viewerLoading');
+
+        generateBtn.disabled = true;
+        progressContainer.style.display = 'block';
+        viewerLoading.classList.add('visible');
+
+        try {
+          // Generate model
+          const model = await ModelGenerator.generate(prompt);
+          AppState.currentModel = model;
+
+          // Render 3D model
+          Renderer3D.renderModel(model);
+
+          // Update UI
+          this.updateViewerInfo(model);
+          this.renderInstructions(model.instructions);
+          this.renderPartsTable(model.parts);
+
+          // Enable action buttons
+          document.getElementById('saveModelBtn').disabled = false;
+          document.getElementById('shareModelBtn').disabled = false;
+          document.getElementById('printInstructionsBtn').disabled = false;
+
+          this.showToast('Modell erfolgreich generiert!', 'success');
+
+        } catch (error) {
+          console.error('Generation error:', error);
+          this.showToast('Fehler bei der Generierung', 'error');
+        } finally {
+          generateBtn.disabled = false;
+          progressContainer.style.display = 'none';
+          viewerLoading.classList.remove('visible');
+        }
+      },
+
+      updateProgress(text, percent) {
+        document.getElementById('progressText').textContent = text;
+        document.getElementById('progressPercent').textContent = `${percent}%`;
+        document.getElementById('progressFill').style.width = `${percent}%`;
+      },
+
+      updateViewerInfo(model) {
+        document.getElementById('viewerInfo').innerHTML = `
+          <strong>${model.totalParts}</strong> Teile | <strong>${model.totalSteps}</strong> Schritte
+        `;
+      },
+
+      switchTab(tabName) {
+        // Update tab buttons
+        document.querySelectorAll('.tab').forEach(tab => {
+          tab.classList.toggle('active', tab.dataset.tab === tabName);
+        });
+
+        // Update tab content
+        document.getElementById('instructionsTab').style.display = tabName === 'instructions' ? 'block' : 'none';
+        document.getElementById('partsTab').style.display = tabName === 'parts' ? 'block' : 'none';
+      },
+
+      renderInstructions(instructions) {
+        const list = document.getElementById('instructionsList');
+        const empty = document.getElementById('instructionsEmpty');
+
+        if (!instructions || instructions.length === 0) {
+          list.style.display = 'none';
+          empty.style.display = 'block';
+          return;
+        }
+
+        empty.style.display = 'none';
+        list.style.display = 'block';
+
+        list.innerHTML = instructions.map((step, index) => `
+          <li class="instruction-step" data-step="${step.step}">
+            <div class="step-number">${step.step}</div>
+            <div class="step-content">
+              <div class="step-title">${step.title}</div>
+              <div class="step-description">${step.description}</div>
+              <div class="step-parts">
+                ${step.parts.map(part => `
+                  <span class="step-part">
+                    <span class="part-color" style="background: ${LegoLibrary.getColorHex(part.color)}"></span>
+                    ${part.quantity}× ${LegoLibrary.parts[part.type]?.name || part.type}
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+          </li>
+        `).join('');
+
+        // Add click handlers for step completion
+        list.querySelectorAll('.instruction-step').forEach(step => {
+          step.addEventListener('click', () => {
+            step.classList.toggle('completed');
+          });
+        });
+      },
+
+      renderPartsTable(parts) {
+        const table = document.getElementById('partsTable');
+        const empty = document.getElementById('partsEmpty');
+        const tbody = document.getElementById('partsTableBody');
+
+        if (!parts || parts.length === 0) {
+          table.style.display = 'none';
+          empty.style.display = 'block';
+          return;
+        }
+
+        empty.style.display = 'none';
+        table.style.display = 'table';
+
+        tbody.innerHTML = parts.map(part => `
+          <tr>
+            <td>
+              <div class="part-preview" style="background: ${part.colorHex}">
+                🧱
+              </div>
+            </td>
+            <td>
+              <div class="part-name">${part.name}</div>
+              <div class="part-id">#${part.partId}</div>
+            </td>
+            <td>${part.colorName}</td>
+            <td><span class="quantity-badge">${part.quantity}</span></td>
+            <td>
+              <a href="https://www.bricklink.com/v2/catalog/catalogitem.page?P=${part.partId}" 
+                 target="_blank" 
+                 class="source-link">
+                BrickLink →
+              </a>
+            </td>
+          </tr>
+        `).join('');
+      },
+
+      async saveCurrentModel() {
+        if (!AppState.currentModel) {
+          this.showToast('Kein Modell zum Speichern', 'error');
+          return;
+        }
+
+        try {
+          await Database.saveModel(AppState.currentModel);
+          this.showToast('Modell gespeichert!', 'success');
+        } catch (error) {
+          console.error('Save error:', error);
+          this.showToast('Fehler beim Speichern', 'error');
+        }
+      },
+
+      async loadSavedModels() {
+        try {
+          const models = await Database.getAllModels();
+          const grid = document.getElementById('savedModelsGrid');
+
+          if (models.length === 0) {
+            grid.innerHTML = `
+              <div class="empty-state">
+                <div class="empty-state-icon">📁</div>
+                <h3>Keine gespeicherten Modelle</h3>
+                <p>Speichere ein Modell, um es hier zu sehen</p>
+              </div>
+            `;
+            return;
+          }
+
+          grid.innerHTML = models.map(model => `
+            <div class="saved-model-card" data-id="${model.id}">
+              <div class="saved-model-preview">
+                ${this.getModelEmoji(model.type)}
+              </div>
+              <div class="saved-model-info">
+                <div class="saved-model-name">${model.name}</div>
+                <div class="saved-model-date">${new Date(model.createdAt).toLocaleDateString('de-DE')}</div>
+              </div>
+            </div>
+          `).join('');
+
+          // Add click handlers
+          grid.querySelectorAll('.saved-model-card').forEach(card => {
+            card.addEventListener('click', async () => {
+              const model = await Database.getModel(card.dataset.id);
+              if (model) {
+                AppState.currentModel = model;
+                Renderer3D.renderModel(model);
+                this.updateViewerInfo(model);
+                this.renderInstructions(model.instructions);
+                this.renderPartsTable(model.parts);
+                document.getElementById('saveModelBtn').disabled = false;
+                document.getElementById('shareModelBtn').disabled = false;
+                document.getElementById('printInstructionsBtn').disabled = false;
+                this.hideModal('savedModelsModal');
+                this.showToast('Modell geladen!', 'success');
+              }
+            });
+          });
+
+        } catch (error) {
+          console.error('Load error:', error);
+        }
+      },
+
+      getModelEmoji(type) {
+        const emojis = {
+          house: '🏠',
+          car: '🚗',
+          spaceship: '🚀',
+          animal: '🐕',
+          tower: '🏰',
+          robot: '🤖'
+        };
+        return emojis[type] || '🧱';
+      },
+
+      shareModel() {
+        if (!AppState.currentModel) return;
+
+        const shareData = {
+          title: `BrickBuilder: ${AppState.currentModel.name}`,
+          text: `Schau dir mein LEGO-Modell an: ${AppState.currentModel.description}`,
+          url: window.location.href
+        };
+
+        if (navigator.share) {
+          navigator.share(shareData).catch(console.error);
+        } else {
+          // Fallback: copy to clipboard
+          navigator.clipboard.writeText(`${shareData.title}\n${shareData.text}\n${shareData.url}`);
+          this.showToast('Link kopiert!', 'success');
+        }
+      },
+
+      printInstructions() {
+        if (!AppState.currentModel) return;
+
+        const printWindow = window.open('', '_blank');
+        printWindow.document.write(`
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <title>Bauanleitung: ${AppState.currentModel.name}</title>
+            <style>
+              body { font-family: Arial, sans-serif; padding: 20px; }
+              h1 { color: #E3000B; }
+              .step { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 8px; }
+              .step-number { display: inline-block; width: 30px; height: 30px; background: #006CB7; color: white; border-radius: 50%; text-align: center; line-height: 30px; margin-right: 10px; }
+              .parts-list { margin-top: 30px; }
+              table { width: 100%; border-collapse: collapse; }
+              th, td { padding: 10px; border: 1px solid #ddd; text-align: left; }
+              th { background: #f5f5f5; }
+            </style>
+          </head>
+          <body>
+            <h1>🧱 ${AppState.currentModel.name}</h1>
+            <p>${AppState.currentModel.description}</p>
+            <h2>Bauanleitung</h2>
+            ${AppState.currentModel.instructions.map(step => `
+              <div class="step">
+                <span class="step-number">${step.step}</span>
+                <strong>${step.title}</strong>
+                <p>${step.description}</p>
+              </div>
+            `).join('')}
+            <div class="parts-list">
+              <h2>Teileliste</h2>
+              <table>
+                <tr><th>Teil</th><th>Farbe</th><th>Menge</th></tr>
+                ${AppState.currentModel.parts.map(part => `
+                  <tr><td>${part.name}</td><td>${part.colorName}</td><td>${part.quantity}</td></tr>
+                `).join('')}
+              </table>
+            </div>
+          </body>
+          </html>
+        `);
+        printWindow.document.close();
+        printWindow.print();
+      },
+
+      exportModel(format) {
+        if (!AppState.currentModel) {
+          this.showToast('Kein Modell zum Exportieren', 'error');
+          return;
+        }
+
+        switch (format) {
+          case 'json':
+            this.downloadFile(
+              JSON.stringify(AppState.currentModel, null, 2),
+              `${AppState.currentModel.name}.json`,
+              'application/json'
+            );
+            break;
+
+          case 'parts':
+            const csv = 'Teil,Teil-ID,Farbe,Menge\n' +
+              AppState.currentModel.parts.map(p => 
+                `"${p.name}","${p.partId}","${p.colorName}",${p.quantity}`
+              ).join('\n');
+            this.downloadFile(csv, `${AppState.currentModel.name}_teileliste.csv`, 'text/csv');
+            break;
+
+          case 'image':
+            const imageData = Renderer3D.captureScreenshot();
+            const link = document.createElement('a');
+            link.href = imageData;
+            link.download = `${AppState.currentModel.name}.png`;
+            link.click();
+            break;
+
+          case 'pdf':
+            this.printInstructions();
+            break;
+        }
+
+        this.hideModal('exportModal');
+        this.showToast('Export erfolgreich!', 'success');
+      },
+
+      downloadFile(content, filename, type) {
+        const blob = new Blob([content], { type });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+
+      showModal(modalId) {
+        document.getElementById(modalId).classList.add('visible');
+      },
+
+      hideModal(modalId) {
+        document.getElementById(modalId).classList.remove('visible');
+      },
+
+      showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        toast.innerHTML = `
+          <span>${type === 'success' ? '✓' : type === 'error' ? '✕' : 'ℹ'}</span>
+          <span>${message}</span>
+        `;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.animation = 'slideIn 0.3s ease reverse';
+          setTimeout(() => toast.remove(), 300);
+        }, 3000);
+      },
+
+      updateOnlineStatus(isOnline) {
+        AppState.isOffline = !isOnline;
+        document.getElementById('offlineBadge').classList.toggle('visible', !isOnline);
+        
+        if (!isOnline) {
+          this.showToast('Offline-Modus aktiviert', 'info');
+        } else {
+          this.showToast('Wieder online', 'success');
+        }
+      },
+
+      async installPWA() {
+        if (AppState.deferredPrompt) {
+          AppState.deferredPrompt.prompt();
+          const { outcome } = await AppState.deferredPrompt.userChoice;
+          if (outcome === 'accepted') {
+            this.showToast('App wird installiert!', 'success');
+          }
+          AppState.deferredPrompt = null;
+          document.getElementById('installBanner').classList.remove('visible');
+        }
+      }
+    };
+
+    // ============================================
+    // PWA & Service Worker
+    // ============================================
+    const PWA = {
+      init() {
+        // Register service worker
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('sw.js')
+            .then(reg => console.log('Service Worker registered'))
+            .catch(err => console.error('SW registration failed:', err));
+        }
+
+        // Handle install prompt
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          AppState.deferredPrompt = e;
+          document.getElementById('installBanner').classList.add('visible');
+        });
+      }
+    };
+
+    // ============================================
+    // Initialize Application
+    // ============================================
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        await Database.init();
+        Renderer3D.init();
+        UI.init();
+        PWA.init();
+        console.log('BrickBuilder initialized successfully');
+      } catch (error) {
+        console.error('Initialization error:', error);
+      }
+    });
+  </script>
+</body>
+</html>
